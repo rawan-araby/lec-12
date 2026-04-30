@@ -36,14 +36,15 @@ router.get('/users/:id' , (req ,res) =>{
 
 router.patch('/users/:id' , async(req,res) =>{
     try{
+        const updates = Object.keys(req.body)
         const _id = req.params.id
-        const user = await User.findByIdAndUpdate (_id , req.body ,{
-        new : true,
-        runValidators : true
-     })
+     
+     const user = await User.findById(_id)
         if(!user){
             return res.status(404).send('no user found')
         }
+        updates.forEach((ele) =>(user[ele]= req.body[ele]) )
+        await user.save()
         res.status(200).send(user)
     }
     catch (error){
@@ -64,6 +65,17 @@ router.delete('/users/:id' , async(req , res) =>{
         res.status(500).send(e)
     }
 })
+
+router.post('/login' , async (req,res) => {
+    try{
+        const user = await User.findByCredentials(req.body.username , req.body.password)
+        res.status(200).send({user})
+    }
+    catch(e){
+        res.status(400).send(e.message)
+    }
+})
+
 
 
 module.exports = router 
