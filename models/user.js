@@ -1,6 +1,7 @@
 const mongoose = require("mongoose")
 const validator = require('validator')
 const bcryptjs = require('bcryptjs')
+const jwt = require('jsonwebtoken')
 const userSchema = new mongoose.Schema ({
      username : {
         type : String,
@@ -22,6 +23,19 @@ const userSchema = new mongoose.Schema ({
 
 
     },
+    email : {
+        type : String ,
+        required : true ,
+        trim : true ,
+        Lowercase : true ,
+        unique : true ,
+        validate(val){
+            if(!validator.isEmail(val)){
+                throw new Error("Email is INVALID")
+            }
+        }
+
+    },
     age : {
         type : Number,
         default : 18 ,
@@ -35,7 +49,14 @@ const userSchema = new mongoose.Schema ({
         type : String ,
         require : true,
         trim : true ,
-    }
+    },
+    tokens :[
+        {
+             type : String ,
+        required : true
+        }
+        
+    ]
 
 })
 userSchema.pre("save" , async function () {
@@ -45,14 +66,14 @@ userSchema.pre("save" , async function () {
     user.password = await bcryptjs.hash (user.password ,8)
 })
 
-userSchema.statics.findByCredentials = async(username , password)=>{
+userSchema.statics.findByCredentials = async(email , password)=>{
      
-    const user = await User.findOne({ username: username})
+    const user = await User.findOne({ email : email})
    
     if(!user){
         throw new Error("unable to login")
     }
-    const isMatch = await bcryptjs.compare(password, user.password)
+    const isMatch = await bcryptjs.compare(password , user.password)
     
      
     if(!isMatch){
@@ -62,6 +83,22 @@ userSchema.statics.findByCredentials = async(username , password)=>{
     return user
 }
 
+userSchema.methods.generateToken = async function () {
+    const user = this 
+    const token = jwt.sign({_id : user._id.toString() }, "rawan200")
+    user.tokens = user.tokens.concat(token)
+    await user.save()
+
+    return token
+}
+
+userSchema.methods.toJSON = function (){
+    const user = this
+    const userObject = user.toObject()
+    delete userObject.password
+    delete userObject.tokens
+    return userObject
+}
 
 const  User = mongoose.model('user' , userSchema)
 
